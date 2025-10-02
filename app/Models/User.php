@@ -27,18 +27,35 @@ class User extends BaseModel {
     public function update($id, $data) {
         $data = $this->sanitize($data);
         
-        $query = "UPDATE " . $this->table . " 
-                  SET first_name = ?, last_name = ?, email = ?, workplace = ?, roles = ?, updated_at = NOW() 
-                  WHERE id = ?";
-        
-        $params = [
-            $data['first_name'],
-            $data['last_name'],
-            $data['email'],
-            $data['workplace'],
-            $data['roles'],
-            $id
-        ];
+        // Include photo field if it exists in data
+        if (isset($data['photo'])) {
+            $query = "UPDATE " . $this->table . " 
+                      SET first_name = ?, last_name = ?, email = ?, workplace = ?, photo = ?, roles = ?, updated_at = NOW() 
+                      WHERE id = ?";
+            
+            $params = [
+                $data['first_name'],
+                $data['last_name'],
+                $data['email'],
+                $data['workplace'],
+                $data['photo'],
+                $data['roles'],
+                $id
+            ];
+        } else {
+            $query = "UPDATE " . $this->table . " 
+                      SET first_name = ?, last_name = ?, email = ?, workplace = ?, roles = ?, updated_at = NOW() 
+                      WHERE id = ?";
+            
+            $params = [
+                $data['first_name'],
+                $data['last_name'],
+                $data['email'],
+                $data['workplace'],
+                $data['roles'],
+                $id
+            ];
+        }
 
         $stmt = $this->execute($query, $params);
         return $stmt && $stmt->rowCount() > 0;
@@ -59,6 +76,13 @@ class User extends BaseModel {
         
         $query = "UPDATE " . $this->table . " SET password = ?, updated_at = NOW() WHERE id = ?";
         $stmt = $this->execute($query, [$hashedPassword, $id]);
+        
+        return $stmt && $stmt->rowCount() > 0;
+    }
+    
+    public function updatePhoto($id, $photoPath) {
+        $query = "UPDATE " . $this->table . " SET photo = ?, updated_at = NOW() WHERE id = ?";
+        $stmt = $this->execute($query, [$photoPath, $id]);
         
         return $stmt && $stmt->rowCount() > 0;
     }
@@ -116,7 +140,7 @@ class User extends BaseModel {
     }
 
     public function getAllWithRoles() {
-        $query = "SELECT id, first_name, last_name, email, workplace, roles, is_active, created_at 
+        $query = "SELECT id, first_name, last_name, email, workplace, photo, roles, is_active, created_at 
                   FROM " . $this->table . " ORDER BY last_name, first_name";
         $stmt = $this->execute($query);
         return $stmt ? $stmt->fetchAll(PDO::FETCH_ASSOC) : [];

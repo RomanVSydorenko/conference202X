@@ -1,0 +1,7 @@
+<?php
+require_once '../config/config.php';
+require_once '../config/database.php';
+
+$authController = new AuthController();
+$authController->editProfile();
+?>

@@ -1,0 +1,21 @@
+# Allow only image files
+<Files ~ "\.(jpg|jpeg|png|gif|webp)$">
+    Order allow,deny
+    Allow from all
+</Files>
+
+# Deny all other files
+<Files ~ "\.">
+    Order deny,allow
+    Deny from all
+</Files>
+
+# Deny PHP execution
+<Files "*.php">
+    Order deny,allow
+    Deny from all
+</Files>
+
+# Security headers
+Header always set X-Content-Type-Options nosniff
+Header always set X-Frame-Options DENY

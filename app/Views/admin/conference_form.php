@@ -17,7 +17,7 @@ $title = $isEdit ? 'Редагування конференції' : 'Додав
                 <h5 class="mb-0"><?= $title ?></h5>
             </div>
             <div class="card-body">
-                <form method="POST" action="<?= BASE_URL ?>admin/<?= $isEdit ? 'edit_conference.php' : 'create_conference.php' ?>">
+                <form method="POST" action="<?= BASE_URL ?>admin/<?= $isEdit ? 'edit_conference.php' : 'create_conference.php' ?>" enctype="multipart/form-data">
                     <input type="hidden" name="csrf_token" value="<?= $auth->generateCsrfToken() ?>">
                     <?php if ($isEdit): ?>
                     <input type="hidden" name="id" value="<?= $conference['id'] ?>">
@@ -84,6 +84,35 @@ $title = $isEdit ? 'Редагування конференції' : 'Додав
                         <label for="description" class="form-label">Опис конференції</label>
                         <textarea class="form-control" id="description" name="description" rows="4"
                                   placeholder="Детальний опис конференції, тематика, цілі..."><?= htmlspecialchars($conference['description'] ?? $_POST['description'] ?? '') ?></textarea>
+                    </div>
+                    
+                    <div class="row mb-3">
+                        <div class="col-md-6">
+                            <label for="logo" class="form-label">Логотип конференції</label>
+                            <input type="file" class="form-control" id="logo" name="logo" accept="image/*">
+                            <div class="form-text">
+                                Допустимі формати: JPG, PNG, GIF, WebP. Максимальний розмір: 5MB
+                            </div>
+                        </div>
+                        
+                        <?php if ($isEdit && !empty($conference['logo'])): ?>
+                        <div class="col-md-6">
+                            <label class="form-label">Поточний логотип</label>
+                            <div class="d-flex align-items-center">
+                                <img src="<?= BASE_URL ?>uploads/conferences/<?= htmlspecialchars($conference['logo']) ?>" 
+                                     alt="Логотип" class="me-3" style="width: 60px; height: 60px; object-fit: cover; border-radius: 8px;">
+                                <div>
+                                    <small class="text-muted d-block"><?= htmlspecialchars($conference['logo']) ?></small>
+                                    <div class="form-check mt-1">
+                                        <input class="form-check-input" type="checkbox" id="remove_logo" name="remove_logo">
+                                        <label class="form-check-label" for="remove_logo">
+                                            <small class="text-danger">Видалити поточний логотип</small>
+                                        </label>
+                                    </div>
+                                </div>
+                            </div>
+                        </div>
+                        <?php endif; ?>
                     </div>
                     
                     <div class="row">

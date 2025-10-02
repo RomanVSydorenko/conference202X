@@ -167,5 +167,228 @@ class AuthController extends BaseController {
             $this->redirect('/forgot_password.php');
         }
     }
+    
+    public function showProfile() {
+        if (!$this->auth->isLoggedIn()) {
+            $this->redirect('/login.php');
+        }
+        
+        $user = $this->userModel->findById($this->auth->getCurrentUserId());
+        
+        if (!$user) {
+            $this->auth->setFlashMessage('error', 'Користувача не знайдено');
+            $this->redirect('/login.php');
+        }
+        
+        $this->renderLayout('profile/show', ['user' => $user]);
+    }
+    
+    public function editProfile() {
+        if (!$this->auth->isLoggedIn()) {
+            $this->redirect('/login.php');
+        }
+        
+        if ($_SERVER['REQUEST_METHOD'] === 'POST') {
+            $this->updateProfile();
+            return;
+        }
+        
+        $user = $this->userModel->findById($this->auth->getCurrentUserId());
+        
+        if (!$user) {
+            $this->auth->setFlashMessage('error', 'Користувача не знайдено');
+            $this->redirect('/login.php');
+        }
+        
+        $this->renderLayout('profile/edit', ['user' => $user]);
+    }
+    
+    public function updateProfile() {
+        if (!$this->auth->isLoggedIn()) {
+            $this->redirect('/login.php');
+        }
+        
+        $this->validateCsrf();
+        
+        $userId = $this->auth->getCurrentUserId();
+        $user = $this->userModel->findById($userId);
+        
+        if (!$user) {
+            $this->auth->setFlashMessage('error', 'Користувача не знайдено');
+            $this->redirect('/login.php');
+        }
+        
+        $data = [
+            'first_name' => $this->sanitizeInput($_POST['first_name'] ?? ''),
+            'last_name' => $this->sanitizeInput($_POST['last_name'] ?? ''),
+            'email' => $this->sanitizeInput($_POST['email'] ?? ''),
+            'workplace' => $this->sanitizeInput($_POST['workplace'] ?? ''),
+            'roles' => $user['roles'] // Keep existing roles
+        ];
+        
+        $errors = $this->validateRequired(['first_name', 'last_name', 'email', 'workplace'], $data);
+        
+        if (!$this->validateEmail($data['email'])) {
+            $errors[] = 'Невірний формат email';
+        }
+        
+        // Check if email exists for other users
+        $existingUser = $this->userModel->findByEmail($data['email']);
+        if ($existingUser && $existingUser['id'] != $userId) {
+            $errors[] = 'Користувач з таким email вже існує';
+        }
+        
+        if (!empty($errors)) {
+            $this->auth->setFlashMessage('error', implode('<br>', $errors));
+            $this->redirect('/profile_edit.php');
+        }
+        
+        if ($this->userModel->update($userId, $data)) {
+            $this->auth->setFlashMessage('success', 'Профіль успішно оновлено');
+        } else {
+            $this->auth->setFlashMessage('error', 'Помилка при оновленні профілю');
+        }
+        
+        $this->redirect('/profile.php');
+    }
+    
+    public function changePassword() {
+        if (!$this->auth->isLoggedIn()) {
+            $this->redirect('/login.php');
+        }
+        
+        if ($_SERVER['REQUEST_METHOD'] === 'POST') {
+            $this->updatePassword();
+            return;
+        }
+        
+        $this->renderLayout('profile/change_password');
+    }
+    
+    public function updatePassword() {
+        if (!$this->auth->isLoggedIn()) {
+            $this->redirect('/login.php');
+        }
+        
+        $this->validateCsrf();
+        
+        $currentPassword = $_POST['current_password'] ?? '';
+        $newPassword = $_POST['new_password'] ?? '';
+        $confirmPassword = $_POST['confirm_password'] ?? '';
+        
+        $errors = [];
+        
+        if (empty($currentPassword) || empty($newPassword) || empty($confirmPassword)) {
+            $errors[] = 'Всі поля є обов\'язковими';
+        }
+        
+        if (strlen($newPassword) < 6) {
+            $errors[] = 'Новий пароль повинен містити мінімум 6 символів';
+        }
+        
+        if ($newPassword !== $confirmPassword) {
+            $errors[] = 'Підтвердження пароля не співпадає';
+        }
+        
+        // Verify current password
+        $userId = $this->auth->getCurrentUserId();
+        $user = $this->userModel->findById($userId);
+        
+        if (!$user || !password_verify($currentPassword, $user['password'])) {
+            $errors[] = 'Поточний пароль невірний';
+        }
+        
+        if (!empty($errors)) {
+            $this->auth->setFlashMessage('error', implode('<br>', $errors));
+            $this->redirect('/change_password.php');
+        }
+        
+        if ($this->userModel->updatePassword($userId, $newPassword)) {
+            $this->auth->setFlashMessage('success', 'Пароль успішно змінено');
+        } else {
+            $this->auth->setFlashMessage('error', 'Помилка при зміні пароля');
+        }
+        
+        $this->redirect('/profile.php');
+    }
+    
+    public function uploadPhoto() {
+        if (!$this->auth->isLoggedIn()) {
+            $this->redirect('/login.php');
+        }
+        
+        if ($_SERVER['REQUEST_METHOD'] !== 'POST') {
+            $this->redirect('/profile.php');
+        }
+        
+        $this->validateCsrf();
+        
+        $userId = $this->auth->getCurrentUserId();
+        $user = $this->userModel->findById($userId);
+        
+        if (!$user) {
+            $this->auth->setFlashMessage('error', 'Користувача не знайдено');
+            $this->redirect('/profile.php');
+        }
+        
+        // Check if file was uploaded
+        if (!isset($_FILES['photo']) || $_FILES['photo']['error'] === UPLOAD_ERR_NO_FILE) {
+            $this->auth->setFlashMessage('error', 'Файл фото не було вибрано');
+            $this->redirect('/profile.php');
+        }
+        
+        // Upload photo
+        $uploadResult = FileUpload::uploadImage($_FILES['photo'], 'profiles/', $user['photo']);
+        
+        if (!$uploadResult['success']) {
+            $this->auth->setFlashMessage('error', $uploadResult['message']);
+            $this->redirect('/profile.php');
+        }
+        
+        // Update user photo in database
+        if ($this->userModel->updatePhoto($userId, $uploadResult['filename'])) {
+            $this->auth->setFlashMessage('success', 'Фото профілю успішно оновлено');
+        } else {
+            // Delete uploaded file if database update failed
+            FileUpload::deleteImage($uploadResult['path']);
+            $this->auth->setFlashMessage('error', 'Помилка при оновленні фото в базі даних');
+        }
+        
+        $this->redirect('/profile.php');
+    }
+    
+    public function deletePhoto() {
+        if (!$this->auth->isLoggedIn()) {
+            $this->redirect('/login.php');
+        }
+        
+        if ($_SERVER['REQUEST_METHOD'] !== 'POST') {
+            $this->redirect('/profile.php');
+        }
+        
+        $this->validateCsrf();
+        
+        $userId = $this->auth->getCurrentUserId();
+        $user = $this->userModel->findById($userId);
+        
+        if (!$user) {
+            $this->auth->setFlashMessage('error', 'Користувача не знайдено');
+            $this->redirect('/profile.php');
+        }
+        
+        if (!empty($user['photo'])) {
+            // Delete file from filesystem
+            FileUpload::deleteImage('profiles/' . $user['photo']);
+            
+            // Remove photo from database
+            if ($this->userModel->updatePhoto($userId, null)) {
+                $this->auth->setFlashMessage('success', 'Фото профілю видалено');
+            } else {
+                $this->auth->setFlashMessage('error', 'Помилка при видаленні фото');
+            }
+        }
+        
+        $this->redirect('/profile.php');
+    }
 }
 ?>

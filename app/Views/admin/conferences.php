@@ -38,15 +38,28 @@
                     <?php foreach ($conferences as $conference): ?>
                     <tr>
                         <td>
-                            <div>
-                                <div class="fw-semibold">
-                                    <?= htmlspecialchars($conference['title']) ?>
-                                </div>
-                                <?php if ($conference['description']): ?>
-                                <small class="text-muted">
-                                    <?= $this->truncateText($conference['description'], 60) ?>
-                                </small>
+                            <div class="d-flex align-items-center">
+                                <?php if (!empty($conference['logo'])): ?>
+                                    <img src="<?= BASE_URL ?>uploads/conferences/<?= htmlspecialchars($conference['logo']) ?>" 
+                                         alt="Логотип конференції" 
+                                         class="rounded me-3" 
+                                         style="width: 50px; height: 50px; object-fit: cover;">
+                                <?php else: ?>
+                                    <div class="bg-light border rounded d-flex align-items-center justify-content-center me-3" 
+                                         style="width: 50px; height: 50px;">
+                                        <i class="bi bi-calendar3 text-muted fs-4"></i>
+                                    </div>
                                 <?php endif; ?>
+                                <div>
+                                    <div class="fw-semibold">
+                                        <?= htmlspecialchars($conference['title']) ?>
+                                    </div>
+                                    <?php if ($conference['description']): ?>
+                                    <small class="text-muted">
+                                        <?= $this->truncateText($conference['description'], 60) ?>
+                                    </small>
+                                    <?php endif; ?>
+                                </div>
                             </div>
                         </td>
                         <td>

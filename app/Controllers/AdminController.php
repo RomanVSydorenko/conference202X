@@ -215,9 +215,30 @@ class AdminController extends BaseController {
             $errors[] = 'Невірний формат email організатора';
         }
         
+        // Handle logo upload
+        $logoFilename = null;
+        if (isset($_FILES['logo']) && $_FILES['logo']['error'] !== UPLOAD_ERR_NO_FILE) {
+            $uploadResult = FileUpload::uploadImage($_FILES['logo'], 'conferences/');
+            
+            if (!$uploadResult['success']) {
+                $errors[] = 'Помилка завантаження логотипу: ' . $uploadResult['message'];
+            } else {
+                $logoFilename = $uploadResult['filename'];
+            }
+        }
+        
         if (!empty($errors)) {
+            // Delete uploaded logo if there were validation errors
+            if ($logoFilename) {
+                FileUpload::deleteImage('conferences/' . $logoFilename);
+            }
             $this->auth->setFlashMessage('error', implode('<br>', $errors));
             $this->redirect('/admin/conference_form.php');
+        }
+        
+        // Add logo to data if uploaded
+        if ($logoFilename) {
+            $data['logo'] = $logoFilename;
         }
         
         $conferenceId = $this->conferenceModel->create($data);
@@ -225,6 +246,10 @@ class AdminController extends BaseController {
         if ($conferenceId) {
             $this->auth->setFlashMessage('success', 'Конференція успішно створена');
         } else {
+            // Delete uploaded logo if database creation failed
+            if ($logoFilename) {
+                FileUpload::deleteImage('conferences/' . $logoFilename);
+            }
             $this->auth->setFlashMessage('error', 'Помилка при створенні конференції');
         }
         
@@ -340,6 +365,44 @@ class AdminController extends BaseController {
             'users' => $userStats,
             'conferences' => $conferenceStats
         ];
+    }
+    
+    public function deleteUserPhoto() {
+        if ($_SERVER['REQUEST_METHOD'] !== 'POST') {
+            $this->redirect('/admin/users.php');
+        }
+        
+        $this->validateCsrf();
+        
+        $userId = $_POST['user_id'] ?? '';
+        
+        if (empty($userId)) {
+            $this->auth->setFlashMessage('error', 'Невірний ID користувача');
+            $this->redirect('/admin/users.php');
+        }
+        
+        $user = $this->userModel->findById($userId);
+        
+        if (!$user) {
+            $this->auth->setFlashMessage('error', 'Користувача не знайдено');
+            $this->redirect('/admin/users.php');
+        }
+        
+        if (!empty($user['photo'])) {
+            // Delete file from filesystem
+            FileUpload::deleteImage('profiles/' . $user['photo']);
+            
+            // Remove photo from database
+            if ($this->userModel->updatePhoto($userId, null)) {
+                $this->auth->setFlashMessage('success', 'Фото користувача видалено');
+            } else {
+                $this->auth->setFlashMessage('error', 'Помилка при видаленні фото');
+            }
+        } else {
+            $this->auth->setFlashMessage('info', 'У користувача немає фото для видалення');
+        }
+        
+        $this->redirect('/admin/edit_user.php?id=' . $userId);
     }
 }
 ?>

@@ -17,6 +17,57 @@ $title = $isEdit ? 'Редагування користувача' : 'Додав
                 <h5 class="mb-0"><?= $title ?></h5>
             </div>
             <div class="card-body">
+                <?php if ($isEdit): ?>
+                <!-- User Photo Preview -->
+                <div class="text-center mb-4 p-3 bg-light rounded">
+                    <?php if (!empty($user['photo'])): ?>
+                        <img src="<?= BASE_URL ?>uploads/profiles/<?= htmlspecialchars($user['photo']) ?>" 
+                             alt="Фото профілю користувача" 
+                             class="rounded-circle" 
+                             style="width: 80px; height: 80px; object-fit: cover; border: 3px solid #fff; box-shadow: 0 2px 8px rgba(0,0,0,0.1);">
+                    <?php else: ?>
+                        <?php
+                        // UTF-8 безпечна генерація ініціалів
+                        $firstName = mb_substr($user['first_name'], 0, 1, 'UTF-8');
+                        $lastName = mb_substr($user['last_name'], 0, 1, 'UTF-8'); 
+                        $initials = mb_strtoupper($firstName . $lastName, 'UTF-8');
+                        $colors = ['#FF6B6B', '#4ECDC4', '#45B7D1', '#96CEB4', '#FFEAA7', '#DDA0DD', '#98D8C8', '#F7DC6F', '#BB8FCE', '#85C1E9', '#F8C471', '#82E0AA', '#F1948A', '#D7BDE2', '#A3E4D7', '#F9E79F', '#FADBD8', '#AED6F1', '#ABEBC6'];
+                        $hash = 0;
+                        for ($i = 0; $i < mb_strlen($initials, 'UTF-8'); $i++) { 
+                            $char = mb_substr($initials, $i, 1, 'UTF-8');
+                            if (function_exists('mb_ord')) {
+                                $hash += mb_ord($char);
+                            } else {
+                                $utf32 = mb_convert_encoding($char, 'UTF-32BE', 'UTF-8');
+                                $hash += unpack('N', $utf32)[1];
+                            }
+                        }
+                        $bgColor = $colors[$hash % count($colors)];
+                        ?>
+                        <div class="avatar text-white rounded-circle d-flex align-items-center justify-content-center mx-auto" 
+                             style="width: 80px; height: 80px; font-size: 1.5rem; background-color: <?= $bgColor ?>; border: 3px solid #fff; box-shadow: 0 2px 8px rgba(0,0,0,0.1);">
+                            <?= $initials ?>
+                        </div>
+                    <?php endif; ?>
+                    
+                    <div class="mt-2">
+                        <small class="text-muted d-block mb-2">
+                            <i class="bi bi-info-circle me-1"></i>
+                            Для зміни фото користувач має зайти в свій профіль
+                        </small>
+                        <?php if (!empty($user['photo'])): ?>
+                            <form method="POST" action="<?= BASE_URL ?>admin/delete_user_photo.php" class="d-inline">
+                                <input type="hidden" name="csrf_token" value="<?= $auth->generateCsrfToken() ?>">
+                                <input type="hidden" name="user_id" value="<?= $user['id'] ?>">
+                                        onclick="return confirm('Видалити фото профілю користувача?')">
+                                    <i class="bi bi-trash me-1"></i>Видалити фото
+                                </button>
+                            </form>
+                        <?php endif; ?>
+                    </div>
+                </div>
+                <?php endif; ?>
+                
                 <form method="POST" action="<?= BASE_URL ?>admin/<?= $isEdit ? 'edit_user.php' : 'create_user.php' ?>">
                     <input type="hidden" name="csrf_token" value="<?= $auth->generateCsrfToken() ?>">
                     <?php if ($isEdit): ?>

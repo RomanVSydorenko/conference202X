@@ -6,8 +6,8 @@ class Conference extends BaseModel {
         $data = $this->sanitize($data);
         
         $query = "INSERT INTO " . $this->table . " 
-                  (title, organizer_email, status, visibility, description, start_date, end_date, location, max_participants, created_by) 
-                  VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?)";
+                  (title, organizer_email, status, visibility, description, logo, start_date, end_date, location, max_participants, created_by) 
+                  VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)";
         
         $params = [
             $data['title'],
@@ -15,6 +15,7 @@ class Conference extends BaseModel {
             $data['status'] ?? 'draft',
             $data['visibility'] ?? 'hidden',
             $data['description'] ?? '',
+            $data['logo'] ?? null,
             $data['start_date'] ?? null,
             $data['end_date'] ?? null,
             $data['location'] ?? '',
@@ -29,24 +30,47 @@ class Conference extends BaseModel {
     public function update($id, $data) {
         $data = $this->sanitize($data);
         
-        $query = "UPDATE " . $this->table . " 
-                  SET title = ?, organizer_email = ?, status = ?, visibility = ?, 
-                      description = ?, start_date = ?, end_date = ?, location = ?, 
-                      max_participants = ?, updated_at = NOW() 
-                  WHERE id = ?";
-        
-        $params = [
-            $data['title'],
-            $data['organizer_email'],
-            $data['status'],
-            $data['visibility'],
-            $data['description'],
-            $data['start_date'] ?? null,
-            $data['end_date'] ?? null,
-            $data['location'] ?? '',
-            $data['max_participants'] ?? null,
-            $id
-        ];
+        // Include logo field if it exists in data
+        if (isset($data['logo'])) {
+            $query = "UPDATE " . $this->table . " 
+                      SET title = ?, organizer_email = ?, status = ?, visibility = ?, 
+                          description = ?, logo = ?, start_date = ?, end_date = ?, location = ?, 
+                          max_participants = ?, updated_at = NOW() 
+                      WHERE id = ?";
+            
+            $params = [
+                $data['title'],
+                $data['organizer_email'],
+                $data['status'],
+                $data['visibility'],
+                $data['description'],
+                $data['logo'],
+                $data['start_date'] ?? null,
+                $data['end_date'] ?? null,
+                $data['location'] ?? '',
+                $data['max_participants'] ?? null,
+                $id
+            ];
+        } else {
+            $query = "UPDATE " . $this->table . " 
+                      SET title = ?, organizer_email = ?, status = ?, visibility = ?, 
+                          description = ?, start_date = ?, end_date = ?, location = ?, 
+                          max_participants = ?, updated_at = NOW() 
+                      WHERE id = ?";
+            
+            $params = [
+                $data['title'],
+                $data['organizer_email'],
+                $data['status'],
+                $data['visibility'],
+                $data['description'],
+                $data['start_date'] ?? null,
+                $data['end_date'] ?? null,
+                $data['location'] ?? '',
+                $data['max_participants'] ?? null,
+                $id
+            ];
+        }
 
         $stmt = $this->execute($query, $params);
         return $stmt && $stmt->rowCount() > 0;

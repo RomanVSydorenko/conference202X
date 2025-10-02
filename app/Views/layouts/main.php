@@ -65,11 +65,73 @@
                 <ul class="navbar-nav">
                     <?php if ($auth->isLoggedIn()): ?>
                         <li class="nav-item dropdown">
-                            <a class="nav-link dropdown-toggle" href="#" id="userDropdown" role="button" data-bs-toggle="dropdown">
-                                <i class="bi bi-person-circle me-1"></i>
+                            <a class="nav-link dropdown-toggle d-flex align-items-center" href="#" id="userDropdown" role="button" data-bs-toggle="dropdown">
+                                <?php if (!empty($currentUser['photo'])): ?>
+                                    <img src="<?= BASE_URL ?>uploads/profiles/<?= htmlspecialchars($currentUser['photo']) ?>" 
+                                         alt="Фото профілю" 
+                                         class="rounded-circle me-2" 
+                                         style="width: 32px; height: 32px; object-fit: cover;">
+                                <?php else: ?>
+                                    <?php
+                                    $firstName = $currentUser['first_name'] ?? 'К';
+                                    $lastName = $currentUser['last_name'] ?? 'О';
+                                    $initials = mb_strtoupper(mb_substr($firstName, 0, 1, 'UTF-8') . mb_substr($lastName, 0, 1, 'UTF-8'), 'UTF-8');
+                                    $colors = ['#FF6B6B', '#4ECDC4', '#45B7D1', '#96CEB4', '#FFEAA7', '#DDA0DD', '#98D8C8', '#F7DC6F', '#BB8FCE', '#85C1E9'];
+                                    $hash = 0;
+                                    for ($i = 0; $i < mb_strlen($initials, 'UTF-8'); $i++) { 
+                                        $char = mb_substr($initials, $i, 1, 'UTF-8');
+                                        if (function_exists('mb_ord')) {
+                                            $hash += mb_ord($char);
+                                        } else {
+                                            $utf32 = mb_convert_encoding($char, 'UTF-32BE', 'UTF-8');
+                                            $hash += unpack('N', $utf32)[1];
+                                        }
+                                    }
+                                    $bgColor = $colors[$hash % count($colors)];
+                                    ?>
+                                    <div class="avatar text-white rounded-circle d-flex align-items-center justify-content-center me-2" 
+                                         style="width: 32px; height: 32px; font-size: 0.9rem; background-color: <?= $bgColor ?>;">
+                                        <?= $initials ?>
+                                    </div>
+                                <?php endif; ?>
                                 <?= htmlspecialchars($currentUser['first_name'] ?? 'Користувач') ?>
                             </a>
                             <ul class="dropdown-menu dropdown-menu-end">
+                                <li class="dropdown-header d-flex align-items-center pb-2">
+                                    <?php if (!empty($currentUser['photo'])): ?>
+                                        <img src="<?= BASE_URL ?>uploads/profiles/<?= htmlspecialchars($currentUser['photo']) ?>" 
+                                             alt="Фото профілю" 
+                                             class="rounded-circle me-2" 
+                                             style="width: 40px; height: 40px; object-fit: cover;">
+                                    <?php else: ?>
+                                        <?php
+                                        $firstName = $currentUser['first_name'] ?? 'К';
+                                        $lastName = $currentUser['last_name'] ?? 'О';
+                                        $initials = mb_strtoupper(mb_substr($firstName, 0, 1, 'UTF-8') . mb_substr($lastName, 0, 1, 'UTF-8'), 'UTF-8');
+                                        $colors = ['#FF6B6B', '#4ECDC4', '#45B7D1', '#96CEB4', '#FFEAA7', '#DDA0DD', '#98D8C8', '#F7DC6F', '#BB8FCE', '#85C1E9'];
+                                        $hash = 0;
+                                        for ($i = 0; $i < mb_strlen($initials, 'UTF-8'); $i++) { 
+                                            $char = mb_substr($initials, $i, 1, 'UTF-8');
+                                            if (function_exists('mb_ord')) {
+                                                $hash += mb_ord($char);
+                                            } else {
+                                                $utf32 = mb_convert_encoding($char, 'UTF-32BE', 'UTF-8');
+                                                $hash += unpack('N', $utf32)[1];
+                                            }
+                                        }
+                                        $bgColor = $colors[$hash % count($colors)];
+                                        ?>
+                                        <div class="avatar text-white rounded-circle d-flex align-items-center justify-content-center me-2" 
+                                             style="width: 40px; height: 40px; font-size: 1.1rem; background-color: <?= $bgColor ?>;">
+                                            <?= $initials ?>
+                                        </div>
+                                    <?php endif; ?>
+                                    <div>
+                                        <div class="fw-semibold"><?= htmlspecialchars(($currentUser['first_name'] ?? '') . ' ' . ($currentUser['last_name'] ?? '')) ?></div>
+                                        <small class="text-muted"><?= htmlspecialchars($currentUser['email'] ?? '') ?></small>
+                                    </div>
+                                </li>
+                                <li><hr class="dropdown-divider"></li>
                                 <li><a class="dropdown-item" href="<?= BASE_URL ?>profile.php">
                                     <i class="bi bi-person me-2"></i>Профіль
                                 </a></li>
