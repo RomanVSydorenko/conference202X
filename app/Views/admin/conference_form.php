@@ -1,6 +1,20 @@
 <?php
 $isEdit = $action === 'edit' && $conference;
 $title = $isEdit ? 'Редагування конференції' : 'Додавання конференції';
+
+// Debug information (remove in production)
+if (isset($_GET['debug'])) {
+    echo "<div class='alert alert-info'>";
+    echo "<h5>Debug Info (Admin):</h5>";
+    echo "<p><strong>Action:</strong> " . ($action ?? 'undefined') . "</p>";
+    echo "<p><strong>Conference exists:</strong> " . ($conference ? 'Yes' : 'No') . "</p>";
+    echo "<p><strong>isEdit:</strong> " . ($isEdit ? 'Yes' : 'No') . "</p>";
+    if ($conference) {
+        echo "<p><strong>Conference ID:</strong> " . $conference['id'] . "</p>";
+        echo "<p><strong>Conference Title:</strong> " . $conference['title'] . "</p>";
+    }
+    echo "</div>";
+}
 ?>
 
 <div class="d-flex justify-content-between align-items-center mb-4">
@@ -17,22 +31,30 @@ $title = $isEdit ? 'Редагування конференції' : 'Додав
                 <h5 class="mb-0"><?= $title ?></h5>
             </div>
             <div class="card-body">
-                <form method="POST" action="<?= BASE_URL ?>admin/<?= $isEdit ? 'edit_conference.php' : 'create_conference.php' ?>" enctype="multipart/form-data">
+                <?php if ($isEdit): ?>
+                <!-- Simplified form for editing - admin can only change basic info -->
+                <form method="POST" action="<?= BASE_URL ?>admin/conference_form.php">
                     <input type="hidden" name="csrf_token" value="<?= $auth->generateCsrfToken() ?>">
-                    <?php if ($isEdit): ?>
                     <input type="hidden" name="id" value="<?= $conference['id'] ?>">
-                    <?php endif; ?>
+                    
+                    <div class="alert alert-warning">
+                        <i class="bi bi-info-circle me-2"></i>
+                        <strong>Редагування адміністратором</strong><br>
+                        Ви можете змінити тільки назву та організатора конференції. Всі інші деталі (опис, дати, логотип) редагуються організатором через його панель.
+                    </div>
                     
                     <div class="row">
-                        <div class="col-md-8 mb-3">
+                        <div class="col-md-12 mb-3">
                             <label for="title" class="form-label">Назва конференції *</label>
-                            <input type="text" class="form-control" id="title" name="title" required
-                                   value="<?= htmlspecialchars($conference['title'] ?? $_POST['title'] ?? '') ?>"
+                            <input type="text" class="form-control form-control-lg" id="title" name="title" required
+                                   value="<?= htmlspecialchars($conference['title'] ?? '') ?>"
                                    placeholder="Повна назва конференції">
                         </div>
-                        
-                        <div class="col-md-4 mb-3">
-                            <label for="organizer_email" class="form-label">Організатор (Email) *</label>
+                    </div>
+                    
+                    <div class="row">
+                        <div class="col-md-12 mb-3">
+                            <label for="organizer_email" class="form-label">Організатор конференції *</label>
                             <select class="form-select" id="organizer_email" name="organizer_email" required>
                                 <option value="">Оберіть організатора</option>
                                 <?php foreach ($organizers as $organizer): ?>
@@ -46,6 +68,136 @@ $title = $isEdit ? 'Редагування конференції' : 'Додав
                         </div>
                     </div>
                     
+                    <!-- Show current conference details (read-only) -->
+                    <div class="row">
+                        <div class="col-12">
+                            <div class="card bg-light">
+                                <div class="card-header">
+                                    <h6 class="mb-0"><i class="bi bi-eye me-2"></i>Поточний стан конференції (тільки для перегляду)</h6>
+                                </div>
+                                <div class="card-body">
+                                    <div class="row">
+                                        <div class="col-md-6">
+                                            <p><strong>Статус:</strong> 
+                                                <span class="badge bg-<?= $conference['status'] === 'active' ? 'success' : ($conference['status'] === 'draft' ? 'secondary' : 'primary') ?>">
+                                                    <?= ucfirst($conference['status']) ?>
+                                                </span>
+                                            </p>
+                                            <p><strong>Видимість:</strong> 
+                                                <span class="badge bg-<?= $conference['visibility'] === 'public' ? 'success' : 'secondary' ?>">
+                                                    <?= $conference['visibility'] === 'public' ? 'Публічна' : 'Прихована' ?>
+                                                </span>
+                                            </p>
+                                        </div>
+                                        <div class="col-md-6">
+                                            <p><strong>Дата створення:</strong> <?= date('d.m.Y H:i', strtotime($conference['created_at'])) ?></p>
+                                            <p><strong>Останнє оновлення:</strong> <?= $conference['updated_at'] ? date('d.m.Y H:i', strtotime($conference['updated_at'])) : 'Не оновлювалось' ?></p>
+                                        </div>
+                                    </div>
+                                    
+                                    <?php if (!empty($conference['description']) || !empty($conference['location']) || !empty($conference['start_date'])): ?>
+                                    <hr>
+                                    <div class="row">
+                                        <?php if (!empty($conference['description'])): ?>
+                                        <div class="col-12 mb-2">
+                                            <p><strong>Опис:</strong> <?= nl2br(htmlspecialchars(substr($conference['description'], 0, 200))) ?><?= strlen($conference['description']) > 200 ? '...' : '' ?></p>
+                                        </div>
+                                        <?php endif; ?>
+                                        
+                                        <?php if (!empty($conference['start_date'])): ?>
+                                        <div class="col-md-6">
+                                            <p><strong>Початок:</strong> <?= date('d.m.Y H:i', strtotime($conference['start_date'])) ?></p>
+                                        </div>
+                                        <?php endif; ?>
+                                        
+                                        <?php if (!empty($conference['end_date'])): ?>
+                                        <div class="col-md-6">
+                                            <p><strong>Кінець:</strong> <?= date('d.m.Y H:i', strtotime($conference['end_date'])) ?></p>
+                                        </div>
+                                        <?php endif; ?>
+                                        
+                                        <?php if (!empty($conference['location'])): ?>
+                                        <div class="col-md-6">
+                                            <p><strong>Місце:</strong> <?= htmlspecialchars($conference['location']) ?></p>
+                                        </div>
+                                        <?php endif; ?>
+                                        
+                                        <?php if (!empty($conference['max_participants'])): ?>
+                                        <div class="col-md-6">
+                                            <p><strong>Макс. учасників:</strong> <?= $conference['max_participants'] ?></p>
+                                        </div>
+                                        <?php endif; ?>
+                                    </div>
+                                    <?php else: ?>
+                                    <div class="text-muted">
+                                        <i class="bi bi-info-circle me-2"></i>Організатор ще не заповнив деталі конференції
+                                    </div>
+                                    <?php endif; ?>
+                                </div>
+                            </div>
+                        </div>
+                    </div>
+                <?php else: ?>
+                <!-- Simplified form for creation - only title and organizer -->
+                <form method="POST" action="<?= BASE_URL ?>admin/create_conference.php">
+                    <input type="hidden" name="csrf_token" value="<?= $auth->generateCsrfToken() ?>">
+                    
+                    <div class="alert alert-info">
+                        <i class="bi bi-info-circle me-2"></i>
+                        <strong>Спрощене створення конференції</strong><br>
+                        Введіть лише назву та оберіть організатора. Конференція буде створена зі статусом "Чернетка" та буде прихована до того, як організатор не заповнить всі деталі.
+                    </div>
+                    
+                    <div class="row">
+                        <div class="col-md-12 mb-3">
+                            <label for="title" class="form-label">Назва конференції *</label>
+                            <input type="text" class="form-control form-control-lg" id="title" name="title" required
+                                   value="<?= htmlspecialchars($_POST['title'] ?? '') ?>"
+                                   placeholder="Введіть повну назву конференції">
+                        </div>
+                    </div>
+                    
+                    <div class="row">
+                        <div class="col-md-6 mb-3">
+                            <label for="organizer_select" class="form-label">Оберіть організатора зі списку</label>
+                            <select class="form-select" id="organizer_select" name="organizer_email">
+                                <option value="">-- Оберіть зі списку --</option>
+                                <?php foreach ($organizers as $organizer): ?>
+                                <option value="<?= htmlspecialchars($organizer['email']) ?>"
+                                        <?= ($_POST['organizer_email'] ?? '') === $organizer['email'] ? 'selected' : '' ?>>
+                                    <?= htmlspecialchars($organizer['first_name'] . ' ' . $organizer['last_name']) ?> 
+                                    (<?= htmlspecialchars($organizer['email']) ?>)
+                                </option>
+                                <?php endforeach; ?>
+                            </select>
+                        </div>
+                        
+                        <div class="col-md-6 mb-3">
+                            <label for="organizer_email_manual" class="form-label">Або введіть email організатора</label>
+                            <input type="email" class="form-control" id="organizer_email_manual" 
+                                   placeholder="organizer@example.com"
+                                   value="<?= htmlspecialchars($_POST['organizer_email_manual'] ?? '') ?>">
+                            <div class="form-text">Якщо організатора немає в списку</div>
+                        </div>
+                    </div>
+                    
+                    <div class="row">
+                        <div class="col-12">
+                            <div class="bg-light p-3 rounded">
+                                <h6><i class="bi bi-gear me-2"></i>Автоматичні налаштування:</h6>
+                                <ul class="mb-0 small text-muted">
+                                    <li>Статус: <strong>Чернетка</strong> (організатор зможе змінити пізніше)</li>
+                                    <li>Видимість: <strong>Прихована</strong> (до заповнення всіх деталей)</li>
+                                    <li>Організатор отримає доступ до редагування конференції</li>
+                                    <li>Після заповнення деталей організатор зможе активувати конференцію</li>
+                                </ul>
+                            </div>
+                        </div>
+                    </div>
+                <?php endif; ?>
+                    
+                    <?php if ($isEdit): ?>
+                    <!-- Status and visibility fields only for editing -->
                     <div class="row">
                         <div class="col-md-6 mb-3">
                             <label for="status" class="form-label">Статус *</label>
@@ -76,10 +228,13 @@ $title = $isEdit ? 'Редагування конференції' : 'Додав
                                     Публічна
                                 </option>
                             </select>
-                            <div class="form-text">Прихована за замовчуванням</div>
+                            <div class="form-text">Приховані конференції не відображаються на головній</div>
                         </div>
                     </div>
+                    <?php endif; ?>
                     
+                    <?php if ($isEdit): ?>
+                    <!-- Additional fields only for editing -->
                     <div class="mb-3">
                         <label for="description" class="form-label">Опис конференції</label>
                         <textarea class="form-control" id="description" name="description" rows="4"
@@ -113,6 +268,14 @@ $title = $isEdit ? 'Редагування конференції' : 'Додав
                             </div>
                         </div>
                         <?php endif; ?>
+                    </div>
+                    
+                    <div class="row">
+                        <div class="col-md-6 mb-3">
+                            <label for="submission_deadline" class="form-label">Дедлайн подачі матеріалів</label>
+                            <input type="datetime-local" class="form-control" id="submission_deadline" name="submission_deadline"
+                                   value="<?= $conference['submission_deadline'] ? date('Y-m-d\TH:i', strtotime($conference['submission_deadline'])) : ($_POST['submission_deadline'] ?? '') ?>">
+                        </div>
                     </div>
                     
                     <div class="row">
@@ -171,6 +334,7 @@ $title = $isEdit ? 'Редагування конференції' : 'Додав
                             </div>
                         </div>
                     </div>
+                    <?php endif; ?>
                     
                     <div class="d-flex gap-2 mt-4">
                         <button type="submit" class="btn btn-<?= $isEdit ? 'primary' : 'success' ?>">
@@ -207,4 +371,48 @@ document.getElementById('start_date').addEventListener('change', function() {
         endDate.dispatchEvent(new Event('change'));
     }
 });
+
+// Sync organizer email fields (for create form only)
+<?php if (!$isEdit): ?>
+const organizerSelect = document.getElementById('organizer_select');
+const organizerEmailManual = document.getElementById('organizer_email_manual');
+
+if (organizerSelect && organizerEmailManual) {
+    // When selecting from dropdown, clear manual input
+    organizerSelect.addEventListener('change', function() {
+        if (this.value) {
+            organizerEmailManual.value = '';
+        }
+    });
+    
+    // When typing manually, clear dropdown selection
+    organizerEmailManual.addEventListener('input', function() {
+        if (this.value) {
+            organizerSelect.value = '';
+        }
+    });
+    
+    // Form validation: ensure one of the fields is filled
+    document.querySelector('form').addEventListener('submit', function(e) {
+        const selectedEmail = organizerSelect.value;
+        const manualEmail = organizerEmailManual.value.trim();
+        
+        if (!selectedEmail && !manualEmail) {
+            e.preventDefault();
+            alert('Будь ласка, оберіть організатора зі списку або введіть email вручну.');
+            return false;
+        }
+        
+        // Set the final organizer_email value
+        if (manualEmail) {
+            // Create hidden input for manual email
+            const hiddenInput = document.createElement('input');
+            hiddenInput.type = 'hidden';
+            hiddenInput.name = 'organizer_email';
+            hiddenInput.value = manualEmail;
+            this.appendChild(hiddenInput);
+        }
+    });
+}
+<?php endif; ?>
 </script>

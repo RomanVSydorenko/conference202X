@@ -56,6 +56,9 @@ class BaseModel {
         if (is_array($data)) {
             return array_map([$this, 'sanitize'], $data);
         }
+        if ($data === null) {
+            return null;
+        }
         return htmlspecialchars(strip_tags(trim($data)));
     }
 }

@@ -338,7 +338,7 @@ class AuthController extends BaseController {
         }
         
         // Upload photo
-        $uploadResult = FileUpload::uploadImage($_FILES['photo'], 'profiles/', $user['photo']);
+        $uploadResult = FileUpload::uploadImage($_FILES['photo'], 'profiles/', $user['photo'] ?? null);
         
         if (!$uploadResult['success']) {
             $this->auth->setFlashMessage('error', $uploadResult['message']);

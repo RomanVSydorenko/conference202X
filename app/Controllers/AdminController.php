@@ -196,16 +196,25 @@ class AdminController extends BaseController {
         
         $this->validateCsrf();
         
+        // Handle organizer email - can come from dropdown or manual input
+        $organizerEmail = '';
+        if (!empty($_POST['organizer_email'])) {
+            $organizerEmail = $this->sanitizeInput($_POST['organizer_email']);
+        } elseif (!empty($_POST['organizer_email_manual'])) {
+            $organizerEmail = $this->sanitizeInput($_POST['organizer_email_manual']);
+        }
+        
         $data = [
             'title' => $this->sanitizeInput($_POST['title'] ?? ''),
-            'organizer_email' => $this->sanitizeInput($_POST['organizer_email'] ?? ''),
-            'status' => $_POST['status'] ?? 'draft',
-            'visibility' => $_POST['visibility'] ?? 'hidden',
-            'description' => $this->sanitizeInput($_POST['description'] ?? ''),
-            'start_date' => $_POST['start_date'] ?? null,
-            'end_date' => $_POST['end_date'] ?? null,
-            'location' => $this->sanitizeInput($_POST['location'] ?? ''),
-            'max_participants' => !empty($_POST['max_participants']) ? intval($_POST['max_participants']) : null,
+            'organizer_email' => $organizerEmail,
+            'status' => 'draft', // Always draft for admin-created conferences
+            'visibility' => 'hidden', // Always hidden until organizer completes details
+            'description' => '', // Empty description initially
+            'start_date' => null, // No dates initially
+            'end_date' => null,
+            'submission_deadline' => null,
+            'location' => '', // No location initially
+            'max_participants' => null, // No limit initially
             'created_by' => $this->auth->getCurrentUserId()
         ];
         
@@ -215,41 +224,26 @@ class AdminController extends BaseController {
             $errors[] = 'Невірний формат email організатора';
         }
         
-        // Handle logo upload
-        $logoFilename = null;
-        if (isset($_FILES['logo']) && $_FILES['logo']['error'] !== UPLOAD_ERR_NO_FILE) {
-            $uploadResult = FileUpload::uploadImage($_FILES['logo'], 'conferences/');
-            
-            if (!$uploadResult['success']) {
-                $errors[] = 'Помилка завантаження логотипу: ' . $uploadResult['message'];
-            } else {
-                $logoFilename = $uploadResult['filename'];
-            }
-        }
-        
         if (!empty($errors)) {
-            // Delete uploaded logo if there were validation errors
-            if ($logoFilename) {
-                FileUpload::deleteImage('conferences/' . $logoFilename);
-            }
             $this->auth->setFlashMessage('error', implode('<br>', $errors));
             $this->redirect('/admin/conference_form.php');
         }
         
-        // Add logo to data if uploaded
-        if ($logoFilename) {
-            $data['logo'] = $logoFilename;
-        }
+        // Check if organizer exists in system (just for info message)
+        $organizerUser = $this->userModel->findByEmail($data['organizer_email']);
+        $organizerExists = (bool) $organizerUser;
         
         $conferenceId = $this->conferenceModel->create($data);
         
         if ($conferenceId) {
-            $this->auth->setFlashMessage('success', 'Конференція успішно створена');
-        } else {
-            // Delete uploaded logo if database creation failed
-            if ($logoFilename) {
-                FileUpload::deleteImage('conferences/' . $logoFilename);
+            $successMessage = 'Конференція "' . $data['title'] . '" успішно створена як чернетка.';
+            if ($organizerExists) {
+                $successMessage .= ' Організатор ' . $data['organizer_email'] . ' зможе заповнити деталі через панель організатора.';
+            } else {
+                $successMessage .= ' УВАГА: Користувач з email ' . $data['organizer_email'] . ' не знайдений в системі. Переконайтеся, що email правильний.';
             }
+            $this->auth->setFlashMessage('success', $successMessage);
+        } else {
             $this->auth->setFlashMessage('error', 'Помилка при створенні конференції');
         }
         
@@ -293,16 +287,10 @@ class AdminController extends BaseController {
             $this->redirect('/admin/conferences.php');
         }
         
+        // Admin can only edit basic information
         $data = [
             'title' => $this->sanitizeInput($_POST['title'] ?? ''),
-            'organizer_email' => $this->sanitizeInput($_POST['organizer_email'] ?? ''),
-            'status' => $_POST['status'] ?? 'draft',
-            'visibility' => $_POST['visibility'] ?? 'hidden',
-            'description' => $this->sanitizeInput($_POST['description'] ?? ''),
-            'start_date' => $_POST['start_date'] ?? null,
-            'end_date' => $_POST['end_date'] ?? null,
-            'location' => $this->sanitizeInput($_POST['location'] ?? ''),
-            'max_participants' => !empty($_POST['max_participants']) ? intval($_POST['max_participants']) : null
+            'organizer_email' => $this->sanitizeInput($_POST['organizer_email'] ?? '')
         ];
         
         $errors = $this->validateRequired(['title', 'organizer_email'], $data);
@@ -316,10 +304,10 @@ class AdminController extends BaseController {
             $this->redirect('/admin/conference_form.php?id=' . $id);
         }
         
-        if ($this->conferenceModel->update($id, $data)) {
-            $this->auth->setFlashMessage('success', 'Конференція успішно оновлена');
+        if ($this->conferenceModel->updateBasicInfo($id, $data)) {
+            $this->auth->setFlashMessage('success', 'Основна інформація конференції успішно оновлена');
         } else {
-            $this->auth->setFlashMessage('error', 'Помилка при оновленні конференції');
+            $this->auth->setFlashMessage('error', 'Помилка при оновленні основної інформації конференції');
         }
         
         $this->redirect('/admin/conferences.php');

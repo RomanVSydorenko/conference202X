@@ -40,6 +40,14 @@
                             </a>
                         </li>
                         
+                        <?php if ($auth->hasRole('organizer')): ?>
+                        <li class="nav-item">
+                            <a class="nav-link" href="<?= BASE_URL ?>organizer_dashboard.php">
+                                <i class="bi bi-person-gear me-1"></i>Панель організатора
+                            </a>
+                        </li>
+                        <?php endif; ?>
+                        
                         <?php if ($auth->hasRole('admin')): ?>
                         <li class="nav-item dropdown">
                             <a class="nav-link dropdown-toggle" href="#" id="adminDropdown" role="button" data-bs-toggle="dropdown">

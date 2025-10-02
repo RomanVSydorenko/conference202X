@@ -62,10 +62,9 @@ $roleNames = [
                         
                         <!-- Photo upload form -->
                         <div class="mt-2">
-                            <form method="POST" action="<?= BASE_URL ?>upload_photo.php" enctype="multipart/form-data" class="d-inline">
+                            <form method="POST" action="<?= BASE_URL ?>upload_photo.php" enctype="multipart/form-data" class="d-inline" id="photoUploadForm">
                                 <input type="hidden" name="csrf_token" value="<?= $auth->generateCsrfToken() ?>">
-                                <input type="file" id="photo" name="photo" accept="image/*" style="display: none;" 
-                                       onchange="if(this.files[0]) this.form.submit();">
+                                <input type="file" id="photo" name="photo" accept="image/jpeg,image/png,image/gif,image/webp" style="display: none;">
                                 <button type="button" class="btn btn-sm btn-outline-primary" onclick="document.getElementById('photo').click();">
                                     <i class="bi bi-camera me-1"></i><?= !empty($user['photo']) ? 'Змінити фото' : 'Додати фото' ?>
                                 </button>

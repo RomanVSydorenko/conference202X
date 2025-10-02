@@ -6,8 +6,8 @@ class Conference extends BaseModel {
         $data = $this->sanitize($data);
         
         $query = "INSERT INTO " . $this->table . " 
-                  (title, organizer_email, status, visibility, description, logo, start_date, end_date, location, max_participants, created_by) 
-                  VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)";
+                  (title, organizer_email, status, visibility, description, logo, start_date, end_date, submission_deadline, location, max_participants, created_by) 
+                  VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)";
         
         $params = [
             $data['title'],
@@ -16,8 +16,9 @@ class Conference extends BaseModel {
             $data['visibility'] ?? 'hidden',
             $data['description'] ?? '',
             $data['logo'] ?? null,
-            $data['start_date'] ?? null,
-            $data['end_date'] ?? null,
+            !empty($data['start_date']) ? $data['start_date'] : null,
+            !empty($data['end_date']) ? $data['end_date'] : null,
+            !empty($data['submission_deadline']) ? $data['submission_deadline'] : null,
             $data['location'] ?? '',
             $data['max_participants'] ?? null,
             $data['created_by']
@@ -34,7 +35,7 @@ class Conference extends BaseModel {
         if (isset($data['logo'])) {
             $query = "UPDATE " . $this->table . " 
                       SET title = ?, organizer_email = ?, status = ?, visibility = ?, 
-                          description = ?, logo = ?, start_date = ?, end_date = ?, location = ?, 
+                          description = ?, logo = ?, start_date = ?, end_date = ?, submission_deadline = ?, location = ?, 
                           max_participants = ?, updated_at = NOW() 
                       WHERE id = ?";
             
@@ -45,8 +46,9 @@ class Conference extends BaseModel {
                 $data['visibility'],
                 $data['description'],
                 $data['logo'],
-                $data['start_date'] ?? null,
-                $data['end_date'] ?? null,
+                !empty($data['start_date']) ? $data['start_date'] : null,
+                !empty($data['end_date']) ? $data['end_date'] : null,
+                !empty($data['submission_deadline']) ? $data['submission_deadline'] : null,
                 $data['location'] ?? '',
                 $data['max_participants'] ?? null,
                 $id
@@ -54,7 +56,7 @@ class Conference extends BaseModel {
         } else {
             $query = "UPDATE " . $this->table . " 
                       SET title = ?, organizer_email = ?, status = ?, visibility = ?, 
-                          description = ?, start_date = ?, end_date = ?, location = ?, 
+                          description = ?, start_date = ?, end_date = ?, submission_deadline = ?, location = ?, 
                           max_participants = ?, updated_at = NOW() 
                       WHERE id = ?";
             
@@ -64,13 +66,31 @@ class Conference extends BaseModel {
                 $data['status'],
                 $data['visibility'],
                 $data['description'],
-                $data['start_date'] ?? null,
-                $data['end_date'] ?? null,
+                !empty($data['start_date']) ? $data['start_date'] : null,
+                !empty($data['end_date']) ? $data['end_date'] : null,
+                !empty($data['submission_deadline']) ? $data['submission_deadline'] : null,
                 $data['location'] ?? '',
                 $data['max_participants'] ?? null,
                 $id
             ];
         }
+
+        $stmt = $this->execute($query, $params);
+        return $stmt && $stmt->rowCount() > 0;
+    }
+    
+    public function updateBasicInfo($id, $data) {
+        $data = $this->sanitize($data);
+        
+        $query = "UPDATE " . $this->table . " 
+                  SET title = ?, organizer_email = ?, updated_at = NOW() 
+                  WHERE id = ?";
+        
+        $params = [
+            $data['title'],
+            $data['organizer_email'],
+            $id
+        ];
 
         $stmt = $this->execute($query, $params);
         return $stmt && $stmt->rowCount() > 0;
@@ -150,6 +170,18 @@ class Conference extends BaseModel {
         $searchParam = '%' . $searchTerm . '%';
         $stmt = $this->execute($query, [$searchParam, $searchParam, $searchParam]);
         return $stmt ? $stmt->fetchAll(PDO::FETCH_ASSOC) : [];
+    }
+
+    public function updateLogo($id, $logoPath) {
+        $query = "UPDATE " . $this->table . " SET logo = ?, updated_at = NOW() WHERE id = ?";
+        $stmt = $this->execute($query, [$logoPath, $id]);
+        return $stmt && $stmt->rowCount() > 0;
+    }
+
+    public function updateSubmissionDeadline($id, $deadline) {
+        $query = "UPDATE " . $this->table . " SET submission_deadline = ?, updated_at = NOW() WHERE id = ?";
+        $stmt = $this->execute($query, [$deadline, $id]);
+        return $stmt && $stmt->rowCount() > 0;
     }
 }
 ?>

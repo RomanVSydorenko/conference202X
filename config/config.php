@@ -1,5 +1,5 @@
 <?php
-define('BASE_URL', 'http://localhost:8001/');
+define('BASE_URL', 'http://localhost:8000/');
 define('SITE_NAME', 'Conference Management System');
 define('DB_HOST', 'localhost');
 define('DB_NAME', 'conference202x');
