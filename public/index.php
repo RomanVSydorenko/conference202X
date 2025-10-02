@@ -1,9 +1,7 @@
 <?php
 require_once '../config/config.php';
 require_once '../config/database.php';
-
 $auth = new Auth();
-
 // If already logged in, redirect to dashboard
 if ($auth->isLoggedIn()) {
     if ($auth->hasRole('admin')) {
@@ -13,9 +11,36 @@ if ($auth->isLoggedIn()) {
     }
     exit();
 }
-
 $conferenceModel = new Conference();
+$userModel = new User();
 $publicConferences = $conferenceModel->findPublic();
+// Generate initials from conference title for logo and format dates
+foreach ($publicConferences as &$conference) {
+    $conference_initials = '';
+    if ($conference['title']) {
+        $title_words = explode(' ', trim($conference['title']));
+        $count = 0;
+        foreach ($title_words as $word) {
+            if (!empty($word) && $count < 2) {
+                $conference_initials .= mb_strtoupper(mb_substr($word, 0, 1));
+                $count++;
+            }
+        }
+    }
+    $conference['conference_initials'] = !empty($conference_initials) ? $conference_initials : 'КФ';
+}
+// Function to format date in Ukrainian
+function formatUkrainianDate($date) {
+    $months = [
+        1 => 'січня', 2 => 'лютого', 3 => 'березня', 4 => 'квітня',
+        5 => 'травня', 6 => 'червня', 7 => 'липня', 8 => 'серпня',
+        9 => 'вересня', 10 => 'жовтня', 11 => 'листопада', 12 => 'грудня'
+    ];
+    $day = date('j', strtotime($date));
+    $month = $months[(int)date('n', strtotime($date))];
+    $year = date('Y', strtotime($date));
+    return "$day $month, $year";
+}
 ?>
 <!DOCTYPE html>
 <html lang="uk">
@@ -23,30 +48,11 @@ $publicConferences = $conferenceModel->findPublic();
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
     <title>Conference Management System</title>
-    
     <!-- Bootstrap 5 CSS -->
     <link href="https://cdn.jsdelivr.net/npm/bootstrap@5.3.2/dist/css/bootstrap.min.css" rel="stylesheet">
     <link href="https://cdn.jsdelivr.net/npm/bootstrap-icons@1.11.1/font/bootstrap-icons.css" rel="stylesheet">
-    
-    <style>
-        .hero-section {
-            background: linear-gradient(135deg, #667eea 0%, #764ba2 100%);
-            color: white;
-            padding: 100px 0;
-        }
-        .feature-icon {
-            width: 60px;
-            height: 60px;
-            background: linear-gradient(135deg, #667eea, #764ba2);
-            border-radius: 15px;
-            display: flex;
-            align-items: center;
-            justify-content: center;
-            color: white;
-            font-size: 24px;
-            margin-bottom: 20px;
-        }
-    </style>
+    <!-- Custom Conference Cards CSS -->
+    <link href="css/conference-cards.css" rel="stylesheet">
 </head>
 <body>
     <!-- Navigation -->
@@ -56,7 +62,6 @@ $publicConferences = $conferenceModel->findPublic();
                 <i class="bi bi-calendar-event text-primary me-2"></i>
                 Conference Management
             </a>
-            
             <div class="navbar-nav ms-auto">
                 <a class="nav-link" href="login.php">
                     <i class="bi bi-box-arrow-in-right me-1"></i>Вхід
@@ -67,7 +72,6 @@ $publicConferences = $conferenceModel->findPublic();
             </div>
         </div>
     </nav>
-
     <!-- Flash Messages -->
     <?php 
     $flashMessages = $auth->getAllFlashMessages();
@@ -82,7 +86,6 @@ $publicConferences = $conferenceModel->findPublic();
         <?php endforeach; ?>
     </div>
     <?php endif; ?>
-
     <!-- Hero Section -->
     <section class="hero-section">
         <div class="container">
@@ -91,18 +94,6 @@ $publicConferences = $conferenceModel->findPublic();
                     <h1 class="display-4 fw-bold mb-4">
                         Система управління конференціями
                     </h1>
-                    <p class="lead mb-4">
-                        Професійна платформа для організації наукових конференцій, 
-                        управління користувачами та контенту
-                    </p>
-                    <div class="d-flex gap-3">
-                        <a href="register.php" class="btn btn-light btn-lg">
-                            <i class="bi bi-person-plus me-2"></i>Реєстрація
-                        </a>
-                        <a href="login.php" class="btn btn-outline-light btn-lg">
-                            <i class="bi bi-box-arrow-in-right me-2"></i>Увійти
-                        </a>
-                    </div>
                 </div>
                 <div class="col-lg-6">
                     <div class="text-center">
@@ -113,102 +104,110 @@ $publicConferences = $conferenceModel->findPublic();
         </div>
     </section>
 
-    <!-- Features Section -->
-    <section class="py-5">
-        <div class="container">
-            <div class="row text-center mb-5">
-                <div class="col-lg-12">
-                    <h2 class="display-6 fw-bold mb-3">Можливості системи</h2>
-                    <p class="text-muted">Всі необхідні інструменти для успішної організації конференцій</p>
-                </div>
-            </div>
-            
-            <div class="row">
-                <div class="col-md-4 mb-4">
-                    <div class="text-center">
-                        <div class="feature-icon mx-auto">
-                            <i class="bi bi-people"></i>
-                        </div>
-                        <h5>Управління користувачами</h5>
-                        <p class="text-muted">
-                            Система ролей: адміністратори, організатори, рецензенти та користувачі
-                        </p>
-                    </div>
-                </div>
-                
-                <div class="col-md-4 mb-4">
-                    <div class="text-center">
-                        <div class="feature-icon mx-auto">
-                            <i class="bi bi-calendar-event"></i>
-                        </div>
-                        <h5>Організація конференцій</h5>
-                        <p class="text-muted">
-                            Створення, редагування та управління конференціями з різними статусами
-                        </p>
-                    </div>
-                </div>
-                
-                <div class="col-md-4 mb-4">
-                    <div class="text-center">
-                        <div class="feature-icon mx-auto">
-                            <i class="bi bi-shield-check"></i>
-                        </div>
-                        <h5>Безпека</h5>
-                        <p class="text-muted">
-                            Надійна система аутентифікації та авторизації користувачів
-                        </p>
-                    </div>
-                </div>
-            </div>
-        </div>
-    </section>
-
     <!-- Public Conferences -->
     <?php if (!empty($publicConferences)): ?>
     <section class="py-5 bg-light">
         <div class="container">
-            <div class="row mb-4">
+            <div class="row mb-5">
                 <div class="col-lg-12">
-                    <h2 class="display-6 fw-bold text-center mb-3">Публічні конференції</h2>
-                    <p class="text-center text-muted">Актуальні конференції, відкриті для реєстрації</p>
+                    <h2 class="display-6 fw-bold text-center mb-3">Актуальні конференції</h2>
+                    <p class="text-center text-muted fs-5">Відкриті для реєстрації та участі</p>
                 </div>
             </div>
-            
             <div class="row">
                 <?php foreach ($publicConferences as $conference): ?>
-                <div class="col-md-6 mb-4">
-                    <div class="card h-100">
-                        <div class="card-body">
-                            <h5 class="card-title"><?= htmlspecialchars($conference['title']) ?></h5>
-                            <p class="card-text"><?= htmlspecialchars($conference['description']) ?></p>
-                            
-                            <?php if ($conference['start_date']): ?>
-                            <p class="text-muted">
-                                <i class="bi bi-calendar me-1"></i>
-                                <?= date('d.m.Y H:i', strtotime($conference['start_date'])) ?>
-                            </p>
-                            <?php endif; ?>
-                            
-                            <?php if ($conference['location']): ?>
-                            <p class="text-muted">
-                                <i class="bi bi-geo-alt me-1"></i>
-                                <?= htmlspecialchars($conference['location']) ?>
-                            </p>
-                            <?php endif; ?>
+                <div class="col-lg-4 col-xl-3 mb-4">
+                    <div class="card conference-card h-100 position-relative">
+                        <!-- Status Badge -->
+                        <div class="conference-status status-<?= $conference['status'] ?>">
+                            <?= $conference['status'] === 'active' ? 'Активна' : 'Чернетка' ?>
                         </div>
-                        <div class="card-footer bg-transparent">
-                            <small class="text-muted">
-                                Організатор: <?= htmlspecialchars($conference['organizer_email']) ?>
-                            </small>
+                        <!-- Logo or Initials -->
+                        <?php if (!empty($conference['logo'])): ?>
+                            <img src="<?= BASE_URL ?>uploads/conferences/<?= htmlspecialchars($conference['logo']) ?>" 
+                                 alt="Логотип конференції" 
+                                 class="conference-logo">
+                        <?php else: ?>
+                            <div class="conference-initials">
+                                <?= $conference['conference_initials'] ?>
+                            </div>
+                        <?php endif; ?>
+                        <!-- Conference Title -->
+                        <h5 class="conference-title">
+                            <?= htmlspecialchars($conference['title']) ?>
+                        </h5>
+                        <!-- Conference Dates -->
+                        <div class="conference-dates">
+                            <?php if (!empty($conference['start_date']) && !empty($conference['end_date'])): ?>
+                                <?php if (date('Y-m-d', strtotime($conference['start_date'])) === date('Y-m-d', strtotime($conference['end_date']))): ?>
+                                    <!-- Single day event -->
+                                    <div class="conference-date-single">
+                                        <?= formatUkrainianDate($conference['start_date']) ?>
+                                    </div>
+                                <?php else: ?>
+                                    <!-- Multi-day event -->
+                                    <div class="conference-date-range">
+                                        <?php
+                                        $start_day = date('j', strtotime($conference['start_date']));
+                                        $end_day = date('j', strtotime($conference['end_date']));
+                                        $start_month = date('n', strtotime($conference['start_date']));
+                                        $end_month = date('n', strtotime($conference['end_date']));
+                                        $year = date('Y', strtotime($conference['end_date']));
+                                        $months = [
+                                            1 => 'січня', 2 => 'лютого', 3 => 'березня', 4 => 'квітня',
+                                            5 => 'травня', 6 => 'червня', 7 => 'липня', 8 => 'серпня',
+                                            9 => 'вересня', 10 => 'жовтня', 11 => 'листопада', 12 => 'грудня'
+                                        ];
+                                        if ($start_month === $end_month) {
+                                            echo "<span class=\"date-from\">$start_day-$end_day {$months[$end_month]}, $year</span>";
+                                        } else {
+                                            echo "<span class=\"date-from\">$start_day {$months[$start_month]} - $end_day {$months[$end_month]}, $year</span>";
+                                        }
+                                        ?>
+                                    </div>
+                                <?php endif; ?>
+                            <?php elseif (!empty($conference['start_date'])): ?>
+                                <div class="conference-date-single">
+                                    <?= formatUkrainianDate($conference['start_date']) ?>
+                                </div>
+                            <?php else: ?>
+                                <div class="conference-date-single text-muted">
+                                    Дати уточнюються
+                                </div>
+                            <?php endif; ?>
                         </div>
                     </div>
                 </div>
                 <?php endforeach; ?>
             </div>
+            <?php if (count($publicConferences) === 0): ?>
+            <div class="row">
+                <div class="col-12">
+                    <div class="text-center py-5">
+                        <i class="bi bi-calendar-x display-1 text-muted mb-3"></i>
+                        <h4 class="text-muted">Наразі немає активних конференцій</h4>
+                        <p class="text-muted">Слідкуйте за оновленнями або зверніться до адміністратора</p>
+                    </div>
+                </div>
+            </div>
+            <?php endif; ?>
+        </div>
+    </section>
+    <?php else: ?>
+    <section class="py-5 bg-light">
+        <div class="container">
+            <div class="row">
+                <div class="col-12">
+                    <div class="text-center py-5">
+                        <i class="bi bi-calendar-plus display-1 text-muted mb-3"></i>
+                        <h4 class="text-muted">Конференції скоро з'являться</h4>
+                        <p class="text-muted">Організатори працюють над підготовкою нових заходів</p>
+                    </div>
+                </div>
+            </div>
         </div>
     </section>
     <?php endif; ?>
-
     <!-- Footer -->
     <footer class="bg-dark text-white py-4">
         <div class="container">
@@ -223,7 +222,6 @@ $publicConferences = $conferenceModel->findPublic();
             </div>
         </div>
     </footer>
-
     <!-- Bootstrap 5 JavaScript -->
     <script src="https://cdn.jsdelivr.net/npm/bootstrap@5.3.2/dist/js/bootstrap.bundle.min.js"></script>
 </body>
